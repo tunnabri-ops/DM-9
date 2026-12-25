@@ -1,0 +1,47 @@
+{
+  "name": "data-explainer",
+  "title": "Data Explainer",
+  "tagline": "Paste numbers, get the story they tell.",
+  "audience": "Founders reading a weekly metrics dump",
+  "model": {
+    "provider": "openai-compatible",
+    "name": "your-model",
+    "temperature": 0.2,
+    "seed": 7
+  },
+  "theme": {
+    "accent": "#0f766e",
+    "mode": "auto"
+  },
+  "inputs": [
+    {
+      "id": "metrics",
+      "label": "Metrics (one per line)",
+      "type": "textarea",
+      "required": true,
+      "default": "signups 1240 (+12%)\nactivation 38% (-3pt)\nchurn 2.1% (flat)"
+    },
+    {
+      "id": "question",
+      "label": "Question",
+      "type": "text",
+      "default": "What should we fix first?"
+    }
+  ],
+  "steps": [
+    {
+      "id": "reading",
+      "title": "Reading",
+      "output": "markdown",
+      "prompt": "Explain these metrics in plain language. Flag anything moving the wrong way.\n{{metrics}}",
+      "fixture": "- **Signups** grew 12% to 1,240: acquisition is healthy.\n- **Activation** fell 3 points to 38%: new users are not reaching the first win.\n- **Churn** is flat at 2.1%: existing users are staying."
+    },
+    {
+      "id": "answer",
+      "title": "Answer",
+      "output": "text",
+      "prompt": "Based on this reading:\n{{previous}}\nAnswer: {{question}} Give one priority and why.",
+      "fixture": "Fix activation first. Signups are already growing, so every point of activation you recover is worth more than more traffic. Churn is stable, so the leak is at the front door, not the back."
+    }
+  ]
+}

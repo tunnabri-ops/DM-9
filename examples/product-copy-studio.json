@@ -1,0 +1,59 @@
+{
+  "name": "product-copy-studio",
+  "title": "Product Copy Studio",
+  "tagline": "One product brief in, launch-ready copy out.",
+  "audience": "Indie makers launching a product",
+  "model": {
+    "provider": "openai-compatible",
+    "name": "your-model",
+    "temperature": 0.7,
+    "seed": 42
+  },
+  "theme": {
+    "accent": "#6d28d9",
+    "mode": "auto"
+  },
+  "inputs": [
+    {
+      "id": "product",
+      "label": "Product name",
+      "type": "text",
+      "required": true,
+      "default": "TrailMix Notes"
+    },
+    {
+      "id": "audience",
+      "label": "Who is it for?",
+      "type": "text",
+      "required": true,
+      "default": "hikers who journal offline"
+    },
+    {
+      "id": "tone",
+      "label": "Tone",
+      "type": "select",
+      "options": [
+        "playful",
+        "plain",
+        "premium"
+      ],
+      "default": "plain"
+    }
+  ],
+  "steps": [
+    {
+      "id": "headline",
+      "title": "Headline options",
+      "output": "markdown",
+      "prompt": "Write 5 headline options for {{product}}, a product for {{audience}}. Tone: {{tone}}. Each under 8 words, no hype words.",
+      "fixture": "1. {{product}}: notes that work where signal does not\n2. Your trail journal, offline by design\n3. Write it down. Sync it later.\n4. Built for {{audience}}\n5. Small notes, long trails"
+    },
+    {
+      "id": "blurb",
+      "title": "Launch blurb",
+      "output": "text",
+      "prompt": "Using the strongest headline from this list:\n{{previous}}\nWrite a 40-word launch blurb for {{product}} in a {{tone}} tone.",
+      "fixture": "{{product}} keeps your trail notes on your phone, not in a cloud you cannot reach. Write offline, add photos, and sync when you are back. Made for {{audience}} who would rather watch the ridge than a loading spinner."
+    }
+  ]
+}

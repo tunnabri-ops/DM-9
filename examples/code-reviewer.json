@@ -1,0 +1,57 @@
+{
+  "name": "code-reviewer",
+  "title": "Code Reviewer",
+  "tagline": "A second pair of eyes on a small function.",
+  "audience": "Developers who want a quick review",
+  "model": {
+    "provider": "openai-compatible",
+    "name": "your-model",
+    "temperature": 0.1,
+    "seed": 1
+  },
+  "theme": {
+    "accent": "#b45309",
+    "mode": "dark"
+  },
+  "inputs": [
+    {
+      "id": "code",
+      "label": "Code",
+      "type": "textarea",
+      "required": true,
+      "default": "function total(items){let t=0;for(const i of items)t+=i.price*i.qty;return t}"
+    },
+    {
+      "id": "focus",
+      "label": "Focus",
+      "type": "select",
+      "options": [
+        "bugs",
+        "readability",
+        "performance"
+      ],
+      "default": "bugs"
+    }
+  ],
+  "steps": [
+    {
+      "id": "review",
+      "title": "Review",
+      "output": "json",
+      "prompt": "Review this code for {{focus}}. Reply with JSON: {\"issues\":[{\"severity\":\"high|medium|low\",\"note\":\"...\"}],\"verdict\":\"...\"}\n{{code}}",
+      "fixture": {
+        "issues": [
+          {
+            "severity": "medium",
+            "note": "No guard for missing price/qty: NaN would poison the total."
+          },
+          {
+            "severity": "low",
+            "note": "Floating-point money: consider integer cents."
+          }
+        ],
+        "verdict": "Works for clean input; harden before billing use."
+      }
+    }
+  ]
+}
