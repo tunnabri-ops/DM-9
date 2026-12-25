@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DM-9 Studio</title>
+<style>
+:root{color-scheme:light dark;--accent:#6d28d9}
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px 20px 56px}
+h1{margin:0 0 4px;font-size:28px}.sub{opacity:.75;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:820px){.grid{grid-template-columns:1fr}}
+textarea{width:100%;min-height:420px;padding:12px;border-radius:12px;border:1px solid #8886;background:transparent;color:inherit;font:13px/1.5 ui-monospace,monospace}
+select,input{padding:8px 10px;border-radius:8px;border:1px solid #8886;background:transparent;color:inherit;font:inherit}
+button{padding:9px 16px;border:0;border-radius:999px;background:var(--accent);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:inherit;border:1px solid #8886}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.panel{border:1px solid #8884;border-radius:14px;padding:16px;min-height:120px}
+.panel h2{margin:0 0 10px;font-size:17px}pre{white-space:pre-wrap;margin:0;font:inherit}
+.err{color:#dc2626}.warn{color:#b45309}.ok{color:#15803d}
+label{display:block;font-weight:600;margin:12px 0 4px}
+.field{width:100%}
+</style>
+</head>
+<body>
+<main>
+<h1>DM-9 Studio</h1>
+<p class="sub">Edit a demo recipe, validate it, replay its fixtures offline, and export a standalone demo page. Live model runs stay in the CLI.</p>
+<div class="row">
+  <select id="template" aria-label="Template"></select>
+  <button id="validate" type="button">Validate</button>
+  <button id="run" type="button">Replay fixtures</button>
+  <button id="manifest" class="ghost" type="button">Manifest</button>
+  <button id="export" class="ghost" type="button">Export demo page</button>
+</div>
+<div class="grid">
+  <div>
+    <textarea id="recipe" spellcheck="false" aria-label="Recipe JSON"></textarea>
+    <div id="inputs"></div>
+  </div>
+  <div class="panel" id="out"><h2>Output</h2><pre>Pick a template, then validate or replay.</pre></div>
+</div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let templates = [];
+
+function recipe() { return JSON.parse($('recipe').value); }
+function show(title, html) { $('out').innerHTML = '<h2></h2>' + html; $('out').querySelector('h2').textContent = title; }
+function esc(t) { const d = document.createElement('div'); d.textContent = String(t); return d.innerHTML; }
+
+function renderInputs() {
+  const box = $('inputs'); box.textContent = '';
+  let r; try { r = recipe(); } catch { return; }
+  for (const input of r.inputs || []) {
+    const label = document.createElement('label'); label.textContent = input.label || input.id;
+    const el = document.createElement(input.type === 'textarea' ? 'textarea' : 'input');
+    el.className = 'field'; el.dataset.id = input.id;
+    if (input.type === 'textarea') el.style.minHeight = '70px';
+    el.value = input.default ?? '';
+    box.appendChild(label); box.appendChild(el);
+  }
+}
+function values() {
+  const v = {};
+  document.querySelectorAll('#inputs .field').forEach((el) => { v[el.dataset.id] = el.value; });
+  return v;
+}
+async function post(pathName, body) {
+  const res = await fetch(pathName, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+
+fetch('/api/templates').then((r) => r.json()).then((data) => {
+  templates = data.templates;
+  const sel = $('template');
+  templates.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = t.title; sel.appendChild(o); });
+  $('recipe').value = JSON.stringify(templates[0], null, 2);
+  renderInputs();
+});
+$('template').addEventListener('change', () => {
+  $('recipe').value = JSON.stringify(templates[Number($('template').value)], null, 2);
+  renderInputs();
+});
+$('recipe').addEventListener('input', renderInputs);
+
+$('validate').addEventListener('click', async () => {
+  try {
+    const r = await post('/api/validate', { recipe: recipe() });
+    show('Validation — ' + r.score + '/100',
+      (r.valid ? '<p class="ok">Valid recipe.</p>' : '') +
+      r.errors.map((e) => '<p class="err">Error: ' + esc(e) + '</p>').join('') +
+      r.warnings.map((w) => '<p class="warn">Warning: ' + esc(w) + '</p>').join(''));
+  } catch (e) { show('Error', '<p class="err">' + esc(e.message) + '</p>'); }
+});
+$('run').addEventListener('click', async () => {
+  try {
+    const r = await post('/api/run', { recipe: recipe(), values: values() });
+    show('Fixture replay', r.outputs.map((o) =>
+      '<h3>' + esc(o.title) + '</h3><pre>' + esc(typeof o.output === 'string' ? o.output : JSON.stringify(o.output, null, 2)) + '</pre>').join(''));
+  } catch (e) { show('Error', '<p class="err">' + esc(e.message) + '</p>'); }
+});
+$('manifest').addEventListener('click', async () => {
+  try {
+    const m = await post('/api/manifest', { recipe: recipe() });
+    show('Manifest', '<pre>' + esc(JSON.stringify(m, null, 2)) + '</pre>');
+  } catch (e) { show('Error', '<p class="err">' + esc(e.message) + '</p>'); }
+});
+$('export').addEventListener('click', async () => {
+  try {
+    const r = await post('/api/export', { recipe: recipe() });
+    const blob = new Blob([r.html], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'demo.html'; a.click();
+    URL.revokeObjectURL(a.href);
+    show('Exported', '<p class="ok">demo.html downloaded. It is fully standalone and replays fixtures offline.</p>');
+  } catch (e) { show('Error', '<p class="err">' + esc(e.message) + '</p>'); }
+});
+</script>
+</body>
+</html>
